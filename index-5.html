@@ -1,0 +1,2077 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <title>Sasil Dimension</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <style>
+    :root {
+      --blue: #1c0ccc;
+      --blue-deep: #11088a;
+      --ink: #ffffff;
+      --safe-t: env(safe-area-inset-top, 0px);
+      --safe-b: env(safe-area-inset-bottom, 0px);
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background: var(--blue); color: var(--ink);
+      font-family: "Apple SD Gothic Neo", "Noto Sans KR", system-ui, -apple-system, sans-serif;
+      user-select: none;
+    }
+    canvas#stage {
+      position: fixed; inset: 0; width: 100%; height: 100%;
+      display: block; touch-action: none; z-index: 1;
+    }
+
+    /* 상단 모드 전환 바 */
+    .topbar {
+      position: fixed; top: calc(10px + var(--safe-t)); right: 12px;
+      z-index: 30; display: flex; gap: 8px; opacity: 0.72; font-size: 11px;
+    }
+    .topbar a {
+      color: #fff; text-decoration: none; padding: 4px 9px;
+      border: 1px solid rgba(255,255,255,0.4); border-radius: 999px;
+      background: rgba(17, 8, 138, 0.65); backdrop-filter: blur(6px);
+    }
+
+    /* 1. 프로필 설정 모달 */
+    #profileModal {
+      position: fixed; inset: 0; z-index: 20;
+      display: flex; align-items: center; justify-content: center;
+      padding: 16px; pointer-events: none; overflow-y: auto;
+    }
+    .profile-box {
+      width: 100%; max-width: 390px; padding: 20px 18px 18px;
+      background: #ffffff; color: #1a1a1a;
+      border-radius: 16px;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+      pointer-events: auto; text-align: left;
+    }
+    .profile-header {
+      font-size: 14px; font-weight: 800; letter-spacing: 0.03em; color: #222;
+      margin-bottom: 12px;
+    }
+    .preview-wrap {
+      display: flex; flex-direction: column; align-items: center; margin-bottom: 14px;
+    }
+    .avatar-preview {
+      width: 68px; height: 68px; border-radius: 50%; margin-bottom: 6px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 22px; font-weight: 800; color: #fff;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.16);
+      text-shadow: 0 1px 3px rgba(0,0,0,0.3);
+    }
+    .preview-sub {
+      font-size: 10px; font-weight: 700; letter-spacing: 0.06em; color: #666;
+    }
+    .field-label {
+      font-size: 12px; font-weight: 800; letter-spacing: 0.03em; color: #1f1f1f;
+      margin-bottom: 6px;
+    }
+    .initial-card {
+      border: 1px solid #dcdde4; border-radius: 10px; padding: 10px 12px;
+      margin-bottom: 14px; text-align: center; background: #fff;
+    }
+    .initial-input {
+      width: 100%; border: none; background: transparent;
+      color: #111; font-size: 18px; font-weight: 800; text-align: center; outline: none;
+    }
+    .initial-hint {
+      font-size: 10px; color: #777; margin-top: 2px;
+    }
+
+    .color-field-wrap {
+      position: relative; width: 100%; height: 112px; border-radius: 8px;
+      overflow: hidden; margin-bottom: 10px; cursor: crosshair; touch-action: none;
+      border: 1px solid #e2e3ea;
+    }
+    #svCanvas { width: 100%; height: 100%; display: block; }
+    #svThumb {
+      position: absolute; width: 16px; height: 16px; border-radius: 50%;
+      border: 2.5px solid #ffffff; box-shadow: 0 0 0 1.5px rgba(0,0,0,0.45);
+      transform: translate(-50%, -50%); pointer-events: none;
+    }
+    .hue-bar-wrap {
+      position: relative; width: 100%; height: 14px; border-radius: 999px;
+      margin-bottom: 12px; cursor: pointer; touch-action: none;
+      background: linear-gradient(to right,
+        #ff0000 0%, #ffff00 17%, #00ff00 33%, #00ffff 50%, #0000ff 67%, #ff00ff 83%, #ff0000 100%);
+      box-shadow: inset 0 0 0 1px rgba(0,0,0,0.12);
+    }
+    #hueThumb {
+      position: absolute; top: 50%; width: 18px; height: 18px; border-radius: 50%;
+      background: #ffffff; border: 2px solid #222;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.35);
+      transform: translate(-50%, -50%); pointer-events: none;
+    }
+    .color-meta-row {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 11px; color: #555; margin-bottom: 8px;
+    }
+    .hex-val {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 13px; font-weight: 800; color: #111;
+    }
+    .selected-swatch {
+      width: 22px; height: 22px; border-radius: 6px;
+      border: 1px solid rgba(0,0,0,0.18); background: #777777;
+    }
+    .btn-join {
+      width: 100%; margin-top: 8px; padding: 13px 14px;
+      background: var(--blue); color: #ffffff; border: none; border-radius: 10px;
+      font-weight: 800; font-size: 14px; letter-spacing: 0.08em; cursor: pointer;
+    }
+    .btn-primary {
+      width: 100%; padding: 11px 14px; background: #fff; color: var(--blue);
+      border: none; font-weight: 800; font-size: 14px; letter-spacing: 0.08em; cursor: pointer;
+    }
+
+    /* 2. 타임라인 선택 바 (#me) */
+    #timelineBar {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+      padding: 14px 18px calc(18px + var(--safe-b));
+      background: linear-gradient(to top, rgba(17, 8, 138, 0.96), rgba(28, 12, 204, 0.78) 75%, transparent);
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .time-readout {
+      display: flex; justify-content: space-between; align-items: baseline;
+    }
+    #timeCode {
+      font-size: 36px; font-weight: 800; letter-spacing: 0.06em; font-variant-numeric: tabular-nums;
+    }
+    .coord-hint { font-size: 11px; opacity: 0.75; }
+    input[type="range"].scrubber {
+      -webkit-appearance: none; appearance: none; width: 100%; height: 6px;
+      background: rgba(255,255,255,0.32); outline: none; border-radius: 3px;
+    }
+    input[type="range"].scrubber::-webkit-slider-thumb {
+      -webkit-appearance: none; appearance: none; width: 22px; height: 22px;
+      border-radius: 50%; background: #fff; border: 3px solid var(--blue); cursor: pointer;
+    }
+
+    /* 3. 관찰네모 & 줌 컨트롤 & 1초 체류 ➤ 버튼 */
+    #reticleLayer {
+      position: fixed; inset: 0; z-index: 15; pointer-events: none;
+    }
+    #reticleBox {
+      position: fixed; border: none;
+      pointer-events: none;
+    }
+    /* [2] & [3] 코멘트 버튼을 관찰네모 내부 우측 하단(더 안쪽, 더 위쪽)에 잘리지 않게 배치 + 아이콘 '➤' */
+    #dwellBtn {
+      position: absolute; right: 12px; bottom: 12px;
+      width: 44px; height: 44px; border-radius: 50%;
+      background: var(--blue); color: #ffffff; border: 2px solid #ffffff;
+      font-size: 18px; font-weight: 900; display: none;
+      align-items: center; justify-content: center;
+      padding-left: 3px;
+      pointer-events: auto; cursor: pointer;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.45);
+      animation: pulseBtn 1.2s infinite ease-in-out;
+    }
+    @keyframes pulseBtn {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.16); }
+    }
+    #zoomControls {
+      position: fixed; right: 14px; bottom: calc(22px + var(--safe-b));
+      z-index: 22; display: none; flex-direction: column; gap: 8px;
+      align-items: center;
+    }
+    .zoom-btn {
+      width: 42px; height: 42px; border-radius: 50%;
+      background: rgba(17, 8, 138, 0.85); color: #fff;
+      border: 1.5px solid rgba(255,255,255,0.7);
+      font-size: 20px; font-weight: 800; line-height: 1;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; backdrop-filter: blur(6px);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.35);
+    }
+    .zoom-btn:active { transform: scale(0.92); background: #fff; color: var(--blue); }
+    #zoomBadge {
+      font-size: 10px; font-weight: 800; letter-spacing: 0.04em;
+      background: rgba(17, 8, 138, 0.82); color: #fff;
+      padding: 3px 7px; border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.45);
+    }
+
+    #commentComposer {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 25;
+      padding: 12px 14px calc(14px + var(--safe-b));
+      background: rgba(17, 8, 138, 0.95); border-top: 1px solid rgba(255,255,255,0.4);
+      display: none; gap: 8px; align-items: center;
+    }
+    #commentInput {
+      flex: 1; padding: 11px 12px; background: rgba(255,255,255,0.14);
+      border: 1px solid #fff; color: #fff; font-size: 15px; outline: none;
+    }
+    #commentInput::placeholder { color: rgba(255,255,255,0.48); }
+    #launchBtn {
+      padding: 10px 14px; background: #fff; color: var(--blue);
+      border: none; font-size: 18px; font-weight: 800; cursor: pointer; min-width: 54px;
+    }
+
+    /* 4. 전체화면 (#screen) HUD */
+    #screenHud {
+      position: fixed; left: 14px; bottom: 12px; z-index: 20;
+      font-size: 12px; letter-spacing: 0.04em;
+      background: rgba(17, 8, 138, 0.78); padding: 6px 12px;
+      border: 1px solid rgba(255,255,255,0.28); pointer-events: none;
+    }
+
+    /* 5. 관리자 (#admin) 패널 */
+    #adminPanel {
+      position: fixed; inset: 46px 14px 14px; z-index: 25;
+      background: #ffffff; color: #111111; padding: 18px;
+      overflow-y: auto; display: none; flex-direction: column; gap: 14px;
+      border: 3px solid var(--blue);
+    }
+    #adminPanel h2 { margin: 0; color: var(--blue); font-size: 18px; }
+    .adm-card {
+      border: 1px solid #d5d7e8; padding: 12px; border-radius: 6px;
+      display: flex; flex-direction: column; gap: 8px; background: #fafbff;
+    }
+    .adm-card label { font-size: 13px; font-weight: 700; }
+    .adm-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .adm-btn {
+      padding: 9px 14px; background: var(--blue); color: #fff;
+      border: none; font-weight: 700; cursor: pointer; border-radius: 4px;
+    }
+    #adminStatus { font-size: 12px; color: var(--blue); font-weight: 700; white-space: pre-wrap; }
+    .toast {
+      position: fixed; top: calc(14px + var(--safe-t)); left: 50%; transform: translateX(-50%);
+      z-index: 40; background: #fff; color: var(--blue); padding: 6px 14px;
+      font-size: 12px; font-weight: 800; display: none; box-shadow: 0 4px 16px rgba(0,0,0,0.35);
+    }
+  </style>
+</head>
+<body>
+  <canvas id="stage"></canvas>
+  <div class="toast" id="toast"></div>
+
+  <nav class="topbar" id="topbar">
+    <a href="#me">개인화면</a>
+    <a href="#screen">전체화면</a>
+    <a href="#admin">관리자</a>
+  </nav>
+
+  <!-- 1. 프로필 설정 -->
+  <div id="profileModal" style="display:none;">
+    <div class="profile-box">
+      <div class="profile-header">CREATE YOUR PROFILE</div>
+      <div class="preview-wrap">
+        <div class="avatar-preview" id="avatarPreview" style="background:#777777;">N</div>
+        <div class="preview-sub">PROFILE PREVIEW</div>
+      </div>
+
+      <div class="field-label">01. INITIAL</div>
+      <div class="initial-card">
+        <input class="initial-input" id="initialInput" type="text" maxlength="2" placeholder="N" value="N" />
+        <div class="initial-hint">이니셜 입력 (1~2자)</div>
+      </div>
+
+      <div class="field-label">02. BACKGROUND COLOR</div>
+      <div class="color-field-wrap" id="svField">
+        <canvas id="svCanvas" width="360" height="120"></canvas>
+        <div id="svThumb" style="left:0%; top:53%;"></div>
+      </div>
+      <div class="hue-bar-wrap" id="hueBar">
+        <div id="hueThumb" style="left:0%;"></div>
+      </div>
+
+      <div class="color-meta-row">
+        <span>HEX COLOR</span>
+        <span class="hex-val" id="hexReadout">#777777</span>
+      </div>
+      <div class="color-meta-row" style="margin-bottom:4px;">
+        <span>SELECTED COLOR</span>
+        <span class="selected-swatch" id="selectedSwatch"></span>
+      </div>
+
+      <button class="btn-join" id="saveProfileBtn">JOIN</button>
+    </div>
+  </div>
+
+  <!-- 2. 타임라인 선택 바 -->
+  <div id="timelineBar" style="display:none;">
+    <div class="time-readout">
+      <div id="timeCode">12:05</div>
+      <div class="coord-hint" id="coordHint">MAP (12, 05) · 드래그/핀치줌으로 이동</div>
+    </div>
+    <input class="scrubber" id="timeSlider" type="range" min="0" max="3599" value="725" step="1" />
+    <button class="btn-primary" id="enterBtn">ENTER</button>
+  </div>
+
+  <!-- 3. 관찰네모 & 줌 버튼 & 1초 체류 ➤ 버튼 -->
+  <div id="reticleLayer" style="display:none;">
+    <div id="reticleBox">
+      <button id="dwellBtn" title="코멘트 남기기">➤</button>
+    </div>
+  </div>
+  <div id="zoomControls">
+    <button class="zoom-btn" id="zoomInBtn" title="확대">+</button>
+    <div id="zoomBadge">1.0x</div>
+    <button class="zoom-btn" id="zoomOutBtn" title="축소">−</button>
+  </div>
+
+  <!-- 4. 코멘트 입력 & 발사 -->
+  <div id="commentComposer">
+    <input id="commentInput" type="text" maxlength="80" placeholder="Leave Your Thoughts" autocomplete="off" />
+    <button id="launchBtn">➤</button>
+  </div>
+
+  <!-- 5. 전체화면 HUD -->
+  <div id="screenHud" style="display:none;"></div>
+
+  <!-- 6. 관리자 패널 -->
+  <div id="adminPanel">
+    <h2>김사실 에셋 & 세션 관리자 (Supabase 연동)</h2>
+    <div class="adm-card">
+      <label>1) 일반 이미지 / PDF 업로드 (파일명 끝 번호 기준 자동 정렬 · PDF 페이지 변환)</label>
+      <input id="fileImages" type="file" multiple accept="image/*,application/pdf" />
+      <label>2) 인스타 캐러셀 묶음 업로드 (wallpaper 1~10 등 번호 순으로 가로 연결)</label>
+      <input id="fileCarousel" type="file" multiple accept="image/*" />
+    </div>
+    <div class="adm-card">
+      <label>3) 김사실 실제 일상 영상 (MP4 — 축적 임계치 도달 시 데이터모쉬 송출)</label>
+      <input id="fileVideo" type="file" accept="video/mp4" />
+    </div>
+    <div class="adm-card">
+      <div class="adm-row">
+        <label>타임라인 총 시간(분): <input id="cfgMinutes" type="number" value="60" min="1" max="180" style="width:70px;" /></label>
+        <label>영상 발현 임계치(체류 초 합계): <input id="cfgThreshold" type="number" value="120" min="10" style="width:80px;" /></label>
+        <button class="adm-btn" id="saveCfgBtn">설정 저장</button>
+        <button class="adm-btn" id="resetTilesBtn" style="background:#555;">업로드된 에셋 비우기</button>
+        <button class="adm-btn" id="resetSessionBtn" style="background:#b0122c;">관찰/코멘트/더미 초기화</button>
+      </div>
+    </div>
+    <div class="adm-row">
+      <button class="adm-btn" id="testConnectionBtn" style="background:#222;">Supabase 연결 테스트</button>
+      <div id="adminStatus">Supabase 연결 확인 전...</div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
+  <script>
+  const SUPABASE_URL = "https://ldhwyrfnalwdeyfencnt.supabase.co";
+  const SUPABASE_KEY = "sb_publishable_SLMAuVvwpYXW4KskKTFIRA_waW6ecKL";
+  const STORAGE_BUCKET = "kimsasil-assets";
+
+  const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+  if (window.pdfjsLib) {
+    pdfjsLib.GlobalWorkerOptions.workerSrc =
+      "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+  }
+
+  const THEME_BLUE = "#1c0ccc";
+  const DEFAULT_HEX = "#777777";
+
+  const route = () => {
+    const h = (location.hash || "#me").toLowerCase();
+    return h.startsWith("#screen") ? "screen" : h.startsWith("#admin") ? "admin" : "me";
+  };
+  let mode = route();
+  window.addEventListener("hashchange", () => {
+    mode = route();
+    syncVisibility();
+  });
+
+  const clientId = "u_" + Math.random().toString(36).slice(2, 9);
+  const localBus = new BroadcastChannel("kimsasil_supabase_fallback");
+
+  const state = {
+    cfg: { totalMinutes: 60, thresholdSec: 120, tiles: [], videoUrl: "" },
+    profile: {
+      initial: localStorage.getItem("ks_init") || "N",
+      color: localStorage.getItem("ks_col") || DEFAULT_HEX
+    },
+    entered: false,
+    composing: false,
+    cam: { x: 0.2, y: 0.1, targetX: 0.2, targetY: 0.1, zoom: 1.0, targetZoom: 1.0 },
+    aspectRatioH: 9 / 16,
+    tilesLayout: [],
+    peers: {},
+    dwellMap: {},
+    stillSince: performance.now(),
+    lastStillX: 0.2, lastStillY: 0.1,
+    dwellCaptureCount: 0,
+    stackItems: [],
+    missiles: [],
+    sparks: [],
+    glitchUntil: 0,
+    nextGlitchAt: 0,
+    moshSnapshot: null,
+    shocks: [], glyphs: [], shards: [], shakeUntil: 0, shakeMag: 0,
+    videoEl: null,
+    imageCache: new Map(),
+    fullResCache: new Map()
+  };
+
+  function sortFilesByNumber(files) {
+    return [...files].sort((a, b) => {
+      const numA = parseInt((a.name.match(/(\d+)(?=\.[^.]+$|$)/) || [0, 999999])[1], 10);
+      const numB = parseInt((b.name.match(/(\d+)(?=\.[^.]+$|$)/) || [0, 999999])[1], 10);
+      if (numA !== numB) return numA - numB;
+      return a.name.localeCompare(b.name, "ko", { numeric: true });
+    });
+  }
+
+  function buildDemoTiles() {
+    const demo = [];
+    const ratios = [1.77, 0.75, 0.8, 1.33, 0.8, 0.8, 0.8, 1.4, 0.7, 1.0, 1.6, 0.8];
+    for (let i = 0; i < 36; i++) {
+      if (i === 4) {
+        demo.push({
+          id: "carousel_demo_1",
+          kind: "carousel",
+          aspect: 2.4,
+          label: "CAROUSEL 01 [1/3] · [2/3] · [3/3]",
+          hue: (i * 37) % 360
+        });
+      } else {
+        demo.push({
+          id: "demo_" + i,
+          kind: "doc",
+          aspect: ratios[i % ratios.length],
+          label: `KIM_SASIL // RECORD #${String(i + 1).padStart(2, "0")}`,
+          hue: (i * 43) % 360
+        });
+      }
+    }
+    return demo;
+  }
+
+  function makePlaceholderImage(tile) {
+    const c = document.createElement("canvas");
+    const h = 480;
+    const w = Math.max(240, Math.round(h * (tile.aspect || 1)));
+    c.width = w; c.height = h;
+    const ctx = c.getContext("2d");
+
+    ctx.fillStyle = tile.kind === "carousel" ? "#161826" : "#f4f3ee";
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.fillStyle = tile.kind === "carousel" ? "#ffffff" : "#151515";
+    ctx.font = "bold 24px sans-serif";
+    ctx.fillText(tile.label || tile.id, 22, 42);
+
+    if (tile.kind === "carousel") {
+      const panels = 3;
+      const pw = w / panels;
+      for (let p = 0; p < panels; p++) {
+        ctx.strokeStyle = "rgba(255,255,255,0.25)";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(p * pw + 10, 62, pw - 20, h - 80);
+        ctx.fillStyle = `hsla(${(tile.hue + p * 55) % 360}, 70%, 55%, 0.25)`;
+        ctx.fillRect(p * pw + 14, 66, pw - 28, h - 88);
+        ctx.fillStyle = "#fff";
+        ctx.font = "600 18px monospace";
+        ctx.fillText(`FEED SLIDE 0${p + 1}`, p * pw + 24, 96);
+      }
+    } else {
+      ctx.fillStyle = "rgba(28, 12, 204, 0.14)";
+      ctx.fillRect(22, 68, w * 0.45, h * 0.42);
+      ctx.fillStyle = "#222";
+      for (let y = 76; y < h - 28; y += 22) {
+        const xStart = y < 68 + h * 0.42 ? w * 0.5 : 22;
+        const lineW = Math.max(50, (w - xStart - 26) * (0.55 + ((y * 17) % 45) / 100));
+        ctx.fillRect(xStart, y, lineW, 8);
+      }
+    }
+    return c;
+  }
+
+  function getImageSource(tile, preferHighRes = false) {
+    if (!tile.url) {
+      if (!state.imageCache.has(tile.id)) {
+        state.imageCache.set(tile.id, makePlaceholderImage(tile));
+      }
+      return state.imageCache.get(tile.id);
+    }
+    const cacheMap = preferHighRes ? state.fullResCache : state.imageCache;
+    const key = tile.url + (preferHighRes ? "_hi" : "_lo");
+    if (cacheMap.has(key)) return cacheMap.get(key);
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.src = tile.url;
+    cacheMap.set(key, img);
+    if (preferHighRes && state.imageCache.has(tile.url + "_lo")) {
+      const lo = state.imageCache.get(tile.url + "_lo");
+      if (lo.complete && lo.naturalWidth > 0) return lo;
+    }
+    return img;
+  }
+
+  // [5] 전체 레이아웃이 항상 스크린 비율(16:9 등)의 큰 사각형 형태를 유지하면서,
+  // 각 이미지 타일의 원본 비율(w / h === tile.aspect)은 절대 왜곡하지 않고 열 끝이 살짝 들쭉날쭉하게 배치
+  function computeLayout() {
+    const tiles = (state.cfg.tiles && state.cfg.tiles.length > 0) ? state.cfg.tiles : buildDemoTiles();
+    const screenAspect = (vw && vh && vw > vh) ? (vw / vh) : (16 / 9);
+    const totalArea = tiles.reduce((acc, t) => acc + Math.max(0.15, Math.min(12, t.aspect || 1)), 0);
+
+    // 전체 가로폭을 1.0으로 둘 때 목표 전체 높이 = 1.0 / screenAspect
+    // 각 행의 높이를 균일하게 배분하여 전체 덩어리가 정확히 screenAspect 비율의 직사각형을 이루도록 계산
+    const approxRows = Math.max(2, Math.round(Math.sqrt(totalArea / screenAspect)));
+    const rowH = (1.0 / screenAspect) / approxRows;
+    const targetRowWidth = 1.0;
+
+    const layout = [];
+    let curX = 0;
+    let curY = 0;
+    let rowIdx = 0;
+
+    for (let i = 0; i < tiles.length; i++) {
+      const t = tiles[i];
+      const a = Math.max(0.15, Math.min(12, t.aspect || 1));
+      const w = a * rowH; // 원본 비율(aspect) 100% 그대로 유지 (w / rowH === a)
+
+      // 현재 행에 넣었을 때 목표 가로폭(1.0)을 크게 넘어가면 다음 행으로 줄바꿈 (살짝 삐져나오는 정도는 허용)
+      if (curX > 0 && curX + w * 0.55 > targetRowWidth && rowIdx < approxRows - 1) {
+        curX = 0;
+        curY += rowH;
+        rowIdx++;
+      }
+
+      layout.push({ tile: { ...t, aspect: a }, x: curX, y: curY, w, h: rowH });
+      curX += w;
+    }
+
+    state.tilesLayout = layout;
+    state.aspectRatioH = Math.max(0.35, curY + rowH);
+  }
+
+  function findTileAt(wx, wy) {
+    for (const box of state.tilesLayout) {
+      if (wx >= box.x && wx <= box.x + box.w && wy >= box.y && wy <= box.y + box.h) {
+        return box;
+      }
+    }
+    return null;
+  }
+
+  async function loadInitialFromSupabase() {
+    try {
+      const { data: cfgData, error: cfgErr } = await supabaseClient
+        .from("kimsasil_config")
+        .select("*")
+        .eq("id", "main")
+        .maybeSingle();
+
+      if (!cfgErr && cfgData) {
+        state.cfg.totalMinutes = cfgData.total_minutes || 60;
+        state.cfg.thresholdSec = cfgData.threshold_sec || 120;
+        state.cfg.tiles = Array.isArray(cfgData.tiles) ? cfgData.tiles : [];
+        state.cfg.videoUrl = cfgData.video_url || "";
+        computeLayout();
+        updateSliderMax();
+        if (state.cfg.videoUrl) ensureVideo(state.cfg.videoUrl);
+        document.getElementById("cfgMinutes").value = state.cfg.totalMinutes;
+        document.getElementById("cfgThreshold").value = state.cfg.thresholdSec;
+      }
+
+      const { data: peersData } = await supabaseClient.from("kimsasil_peers").select("*");
+      if (peersData) {
+        const now = Date.now();
+        peersData.forEach(p => {
+          if (now - (p.updated_at || 0) < 60000) {
+            state.peers[p.id] = { ...p, trail: [{ x: p.x, y: p.y }] };
+          }
+        });
+      }
+
+      const { data: dwellData } = await supabaseClient.from("kimsasil_dwell").select("*");
+      if (dwellData) {
+        dwellData.forEach(d => { state.dwellMap[d.tile_id] = d.sec || 0; });
+      }
+
+      const { data: stackData } = await supabaseClient
+        .from("kimsasil_stack")
+        .select("*")
+        .order("ts", { ascending: true })
+        .limit(90);
+      if (stackData) {
+        state.stackItems = stackData.map(row => row.data);
+      }
+    } catch (e) {
+      console.warn("Supabase initial load:", e);
+    }
+  }
+
+  function setupSupabaseRealtime() {
+    supabaseClient
+      .channel("kimsasil_live_room")
+      .on("postgres_changes", { event: "*", schema: "public", table: "kimsasil_config" }, payload => {
+        const d = payload.new;
+        if (!d) return;
+        state.cfg.totalMinutes = d.total_minutes || 60;
+        state.cfg.thresholdSec = d.threshold_sec || 120;
+        state.cfg.tiles = Array.isArray(d.tiles) ? d.tiles : [];
+        state.cfg.videoUrl = d.video_url || "";
+        computeLayout();
+        updateSliderMax();
+        if (state.cfg.videoUrl) ensureVideo(state.cfg.videoUrl);
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "kimsasil_peers" }, payload => {
+        const p = payload.new;
+        if (!p) return;
+        const prevTrail = state.peers[p.id]?.trail || [];
+        const last = prevTrail[prevTrail.length - 1];
+        const trail = (!last || Math.hypot(last.x - p.x, last.y - p.y) > 0.004)
+          ? [...prevTrail, { x: p.x, y: p.y }].slice(-140)
+          : prevTrail;
+        state.peers[p.id] = { ...p, trail };
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "kimsasil_dwell" }, payload => {
+        const d = payload.new;
+        if (d) state.dwellMap[d.tile_id] = d.sec || 0;
+      })
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "kimsasil_stack" }, payload => {
+        const row = payload.new;
+        if (row && row.data && !state.stackItems.some(x => x.id === row.data.id)) {
+          state.stackItems.push(row.data);
+          if (state.stackItems.length > 90) state.stackItems.shift();
+        }
+      })
+      .on("postgres_changes", { event: "DELETE", schema: "public", table: "kimsasil_stack" }, () => {
+        state.stackItems = [];
+      })
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "kimsasil_comments" }, payload => {
+        const m = payload.new;
+        if (m && !state.missiles.some(x => x.id === m.id)) {
+          spawnMissile({
+            id: m.id,
+            text: m.text,
+            color: m.color,
+            initial: m.initial,
+            tileId: m.tile_id
+          });
+        }
+      })
+      .subscribe();
+  }
+
+  localBus.onmessage = (ev) => {
+    const { type } = ev.data || {};
+    if (type === "presence") {
+      const d = ev.data.data;
+      const prev = state.peers[d.id]?.trail || [];
+      state.peers[d.id] = { ...d, trail: [...prev, { x: d.x, y: d.y }].slice(-140) };
+    } else if (type === "dwell") {
+      state.dwellMap[ev.data.tileId] = (state.dwellMap[ev.data.tileId] || 0) + ev.data.deltaSec;
+    } else if (type === "stack") {
+      if (!state.stackItems.some(x => x.id === ev.data.item.id)) {
+        state.stackItems.push(ev.data.item);
+        if (state.stackItems.length > 90) state.stackItems.shift();
+      }
+    } else if (type === "comment") {
+      if (!state.missiles.some(x => x.id === ev.data.msg.id)) spawnMissile(ev.data.msg);
+    } else if (type === "reset") {
+      state.dwellMap = {};
+      state.stackItems = [];
+      state.missiles = [];
+      state.sparks = [];
+    }
+  };
+
+  function publishPresence() {
+    const payload = {
+      id: clientId,
+      initial: state.profile.initial || "N",
+      color: state.profile.color || DEFAULT_HEX,
+      x: state.cam.targetX,
+      y: state.cam.targetY,
+      entered: state.entered,
+      updated_at: Date.now()
+    };
+    const prev = state.peers[clientId]?.trail || [];
+    state.peers[clientId] = { ...payload, trail: [...prev, { x: payload.x, y: payload.y }].slice(-140) };
+    localBus.postMessage({ type: "presence", data: payload });
+    supabaseClient.from("kimsasil_peers").upsert(payload).then(() => {});
+  }
+
+  function publishDwell(tileId, deltaSec) {
+    if (!tileId || deltaSec <= 0) return;
+    const nextSec = (state.dwellMap[tileId] || 0) + deltaSec;
+    state.dwellMap[tileId] = nextSec;
+    localBus.postMessage({ type: "dwell", tileId, deltaSec });
+    supabaseClient.from("kimsasil_dwell").upsert({ tile_id: tileId, sec: nextSec }).then(() => {});
+  }
+
+  function publishStackCapture(item) {
+    state.stackItems.push(item);
+    if (state.stackItems.length > 90) state.stackItems.shift();
+    localBus.postMessage({ type: "stack", item });
+    supabaseClient.from("kimsasil_stack").insert({ id: item.id, data: item, ts: item.ts }).then(() => {});
+  }
+
+  function publishComment(text, tileId) {
+    const msg = {
+      id: "m_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+      text,
+      color: state.profile.color || DEFAULT_HEX,
+      initial: state.profile.initial || "N",
+      tileId: tileId || "",
+      ts: Date.now()
+    };
+    spawnMissile(msg);
+    localBus.postMessage({ type: "comment", msg });
+    supabaseClient.from("kimsasil_comments").insert({
+      id: msg.id,
+      text: msg.text,
+      color: msg.color,
+      initial: msg.initial,
+      tile_id: msg.tileId,
+      ts: msg.ts
+    }).then(() => {});
+  }
+
+  function ensureVideo(url) {
+    if (!url) return;
+    if (!state.videoEl) {
+      const v = document.createElement("video");
+      v.muted = true; v.loop = true; v.playsInline = true; v.crossOrigin = "anonymous";
+      state.videoEl = v;
+    }
+    if (state.videoEl.src !== url) {
+      state.videoEl.src = url;
+      state.videoEl.play().catch(() => {});
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // UI 제어 & 줌 컨트롤
+  // -------------------------------------------------------------------------
+  const elProfileModal = document.getElementById("profileModal");
+  const elTimelineBar = document.getElementById("timelineBar");
+  const elReticleLayer = document.getElementById("reticleLayer");
+  const elReticleBox = document.getElementById("reticleBox");
+  const elDwellBtn = document.getElementById("dwellBtn");
+  const elZoomControls = document.getElementById("zoomControls");
+  const elZoomBadge = document.getElementById("zoomBadge");
+  const elComposer = document.getElementById("commentComposer");
+  const elCommentInput = document.getElementById("commentInput");
+  const elLaunchBtn = document.getElementById("launchBtn");
+  const elScreenHud = document.getElementById("screenHud");
+  const elAdminPanel = document.getElementById("adminPanel");
+  const elTimeCode = document.getElementById("timeCode");
+  const elCoordHint = document.getElementById("coordHint");
+  const elTimeSlider = document.getElementById("timeSlider");
+  const elInitialInput = document.getElementById("initialInput");
+  const elAvatarPreview = document.getElementById("avatarPreview");
+  const elHexReadout = document.getElementById("hexReadout");
+  const elSelectedSwatch = document.getElementById("selectedSwatch");
+  const elSvField = document.getElementById("svField");
+  const elSvCanvas = document.getElementById("svCanvas");
+  const elSvThumb = document.getElementById("svThumb");
+  const elHueBar = document.getElementById("hueBar");
+  const elHueThumb = document.getElementById("hueThumb");
+  const elToast = document.getElementById("toast");
+
+  function showToast(msg) {
+    elToast.textContent = msg;
+    elToast.style.display = "block";
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => { elToast.style.display = "none"; }, 1800);
+  }
+
+  function hsvToHex(h, s, v) {
+    const c = v * s;
+    const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+    const m = v - c;
+    let r = 0, g = 0, b = 0;
+    if (h < 60) { r = c; g = x; b = 0; }
+    else if (h < 120) { r = x; g = c; b = 0; }
+    else if (h < 180) { r = 0; g = c; b = x; }
+    else if (h < 240) { r = 0; g = x; b = c; }
+    else if (h < 300) { r = x; g = 0; b = c; }
+    else { r = c; g = 0; b = x; }
+    const toHex = (n) => Math.round((n + m) * 255).toString(16).padStart(2, "0");
+    return `#${toHex(r)}${toHex(g)}${toHex(b)}`.toUpperCase();
+  }
+
+  function hexToHsv(hex) {
+    const clean = (hex || "#777777").replace("#", "");
+    if (clean.length !== 6) return { h: 0, s: 0, v: 0.47 };
+    const r = parseInt(clean.slice(0, 2), 16) / 255;
+    const g = parseInt(clean.slice(2, 4), 16) / 255;
+    const b = parseInt(clean.slice(4, 6), 16) / 255;
+    const max = Math.max(r, g, b), min = Math.min(r, g, b);
+    const d = max - min;
+    let h = 0;
+    if (d !== 0) {
+      if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) * 60;
+      else if (max === g) h = ((b - r) / d + 2) * 60;
+      else h = ((r - g) / d + 4) * 60;
+    }
+    const s = max === 0 ? 0 : d / max;
+    return { h, s, v: max };
+  }
+
+  const picker = hexToHsv(state.profile.color);
+
+  function drawSvCanvas() {
+    const sctx = elSvCanvas.getContext("2d");
+    const w = elSvCanvas.width;
+    const h = elSvCanvas.height;
+    sctx.clearRect(0, 0, w, h);
+    sctx.fillStyle = `hsl(${picker.h}, 100%, 50%)`;
+    sctx.fillRect(0, 0, w, h);
+    const whiteGrad = sctx.createLinearGradient(0, 0, w, 0);
+    whiteGrad.addColorStop(0, "rgba(255,255,255,1)");
+    whiteGrad.addColorStop(1, "rgba(255,255,255,0)");
+    sctx.fillStyle = whiteGrad;
+    sctx.fillRect(0, 0, w, h);
+    const blackGrad = sctx.createLinearGradient(0, 0, 0, h);
+    blackGrad.addColorStop(0, "rgba(0,0,0,0)");
+    blackGrad.addColorStop(1, "rgba(0,0,0,1)");
+    sctx.fillStyle = blackGrad;
+    sctx.fillRect(0, 0, w, h);
+  }
+
+  function updateColorUI() {
+    const hex = hsvToHex(picker.h, picker.s, picker.v);
+    state.profile.color = hex;
+    elAvatarPreview.style.background = hex;
+    elSelectedSwatch.style.background = hex;
+    elHexReadout.textContent = hex;
+    elHueThumb.style.left = `${(picker.h / 360) * 100}%`;
+    elSvThumb.style.left = `${picker.s * 100}%`;
+    elSvThumb.style.top = `${(1 - picker.v) * 100}%`;
+  }
+
+  function bindPointerScrub(el, onMove) {
+    let active = false;
+    const handle = (clientX, clientY) => {
+      const rect = el.getBoundingClientRect();
+      const nx = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)));
+      const ny = Math.max(0, Math.min(1, (clientY - rect.top) / Math.max(1, rect.height)));
+      onMove(nx, ny);
+    };
+    el.addEventListener("pointerdown", (e) => {
+      active = true;
+      el.setPointerCapture(e.pointerId);
+      handle(e.clientX, e.clientY);
+    });
+    el.addEventListener("pointermove", (e) => { if (active) handle(e.clientX, e.clientY); });
+    el.addEventListener("pointerup", () => { active = false; });
+    el.addEventListener("pointercancel", () => { active = false; });
+  }
+
+  bindPointerScrub(elHueBar, (nx) => { picker.h = nx * 360; drawSvCanvas(); updateColorUI(); });
+  bindPointerScrub(elSvField, (nx, ny) => { picker.s = nx; picker.v = 1 - ny; updateColorUI(); });
+
+  drawSvCanvas();
+  updateColorUI();
+  elInitialInput.value = state.profile.initial;
+  elAvatarPreview.textContent = state.profile.initial.slice(0, 2).toUpperCase() || "N";
+
+  elInitialInput.oninput = () => {
+    const val = elInitialInput.value.trim() || "N";
+    state.profile.initial = val.slice(0, 2);
+    elAvatarPreview.textContent = state.profile.initial.toUpperCase();
+  };
+
+  document.getElementById("saveProfileBtn").onclick = () => {
+    localStorage.setItem("ks_init", state.profile.initial);
+    localStorage.setItem("ks_col", state.profile.color);
+    elProfileModal.style.display = "none";
+    elTimelineBar.style.display = "flex";
+    syncTimeFromSlider(+elTimeSlider.value);
+    publishPresence();
+  };
+
+  function updateSliderMax() {
+    const maxSec = Math.max(60, (state.cfg.totalMinutes || 60) * 60 - 1);
+    elTimeSlider.max = maxSec;
+  }
+
+  function syncTimeFromSlider(totalSec) {
+    const mm = Math.floor(totalSec / 60);
+    const ss = totalSec % 60;
+    const label = `${String(mm).padStart(2, "0")}:${String(ss).padStart(2, "0")}`;
+    elTimeCode.textContent = label;
+    const maxMin = Math.max(1, state.cfg.totalMinutes || 60);
+    const nx = Math.min(0.95, Math.max(0.05, mm / maxMin));
+    const ny = Math.min(state.aspectRatioH * 0.95, Math.max(0.05, (ss / 60) * state.aspectRatioH));
+    state.cam.targetX = nx;
+    state.cam.targetY = ny;
+    elCoordHint.textContent = `TIME ${label} · 좌표 (${mm}, ${String(ss).padStart(2, "0")})`;
+  }
+
+  elTimeSlider.oninput = () => syncTimeFromSlider(+elTimeSlider.value);
+
+  document.getElementById("enterBtn").onclick = () => {
+    state.entered = true;
+    elTimelineBar.style.display = "none";
+    elReticleLayer.style.display = "block";
+    elZoomControls.style.display = "flex";
+    state.stillSince = performance.now();
+    state.lastStillX = state.cam.targetX;
+    state.lastStillY = state.cam.targetY;
+    state.dwellCaptureCount = 0;
+    publishPresence();
+    showToast("드래그로 이동 · 두 손가락/버튼으로 클로즈업");
+  };
+
+  function setTargetZoom(z) {
+    state.cam.targetZoom = Math.max(0.65, Math.min(6.0, z));
+    elZoomBadge.textContent = state.cam.targetZoom.toFixed(1) + "x";
+  }
+
+  document.getElementById("zoomInBtn").onclick = () => setTargetZoom(state.cam.targetZoom * 1.45);
+  document.getElementById("zoomOutBtn").onclick = () => setTargetZoom(state.cam.targetZoom / 1.45);
+  elZoomBadge.onclick = () => setTargetZoom(1.0);
+
+  elDwellBtn.onclick = () => {
+    state.composing = true;
+    elComposer.style.display = "flex";
+    elCommentInput.value = "";
+    elCommentInput.focus();
+    elLaunchBtn.textContent = "➤";
+  };
+
+  elCommentInput.oninput = () => {
+    elLaunchBtn.textContent = elCommentInput.value.trim().length > 0 ? "➤" : "➤";
+  };
+
+  function sendCurrentComment() {
+    const txt = elCommentInput.value.trim();
+    if (!txt) return;
+    const box = findTileAt(state.cam.targetX, state.cam.targetY);
+    publishComment(txt, box ? box.tile.id : "");
+    elCommentInput.value = "";
+    elComposer.style.display = "none";
+    state.composing = false;
+    state.dwellCaptureCount = 0;
+    elDwellBtn.style.display = "none";
+    state.stillSince = performance.now();
+    showToast("코멘트 발사됨 ➤");
+  }
+
+  elLaunchBtn.onclick = () => {
+    if (elCommentInput.value.trim().length > 0) sendCurrentComment();
+    else { elComposer.style.display = "none"; state.composing = false; }
+  };
+  elCommentInput.addEventListener("keydown", (e) => { if (e.key === "Enter") sendCurrentComment(); });
+
+  function syncVisibility() {
+    document.getElementById("topbar").style.display = (mode === "me") ? "none" : "flex";
+    elProfileModal.style.display = "none";
+    elTimelineBar.style.display = "none";
+    elReticleLayer.style.display = "none";
+    elZoomControls.style.display = "none";
+    elComposer.style.display = "none";
+    elScreenHud.style.display = "none";
+    elAdminPanel.style.display = "none";
+
+    if (mode === "me") {
+      if (!state.entered) {
+        elProfileModal.style.display = "flex";
+      } else {
+        elReticleLayer.style.display = "block";
+        elZoomControls.style.display = "flex";
+        if (state.composing) elComposer.style.display = "flex";
+      }
+    } else if (mode === "screen") {
+      elScreenHud.style.display = "block";
+    } else if (mode === "admin") {
+      elAdminPanel.style.display = "flex";
+    }
+  }
+
+  const canvas = document.getElementById("stage");
+  const ctx = canvas.getContext("2d");
+  let vw = window.innerWidth, vh = window.innerHeight, dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+  function resize() {
+    vw = window.innerWidth;
+    vh = window.innerHeight;
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(vw * dpr);
+    canvas.height = Math.round(vh * dpr);
+    computeLayout();
+    positionReticle();
+  }
+  window.addEventListener("resize", resize);
+
+  function getReticleWorldSize() {
+    const sampleH = (state.tilesLayout && state.tilesLayout.length > 0)
+      ? state.tilesLayout[0].h
+      : 0.11;
+    // 기본(1.0x) 상태에서 관찰네모 안에 파일 이미지 약 1개~1.5개 분량이 보이도록 월드 크기 설정
+    return Math.max(0.05, Math.min(0.22, sampleH * 1.45));
+  }
+
+  function getReticleMetrics() {
+    const isMobile = vw < 768;
+    const side = isMobile
+      ? Math.min(vw * 0.86, vh * 0.54)
+      : Math.min(vw * 0.72, vh * 0.52, 420);
+    const cx = vw * 0.5;
+    const cy = vh * 0.45;
+    const reticleWorld = getReticleWorldSize();
+    const baseScale = side / reticleWorld;
+    const worldScale = baseScale * state.cam.zoom;
+    return { side, cx, cy, worldScale, baseScale };
+  }
+
+  function positionReticle() {
+    const { side, cx, cy } = getReticleMetrics();
+    elReticleBox.style.width = side + "px";
+    elReticleBox.style.height = side + "px";
+    elReticleBox.style.left = (cx - side / 2) + "px";
+    elReticleBox.style.top = (cy - side / 2) + "px";
+  }
+
+  const activePointers = new Map();
+  let lastPinchDist = null;
+  let lastTapTime = 0;
+
+  canvas.addEventListener("pointerdown", (e) => {
+    if (mode !== "me" || !state.entered || state.composing) return;
+    canvas.setPointerCapture(e.pointerId);
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (activePointers.size === 1) {
+      const now = performance.now();
+      if (now - lastTapTime < 280) {
+        setTargetZoom(state.cam.targetZoom < 1.8 ? 2.6 : 1.0);
+      }
+      lastTapTime = now;
+    } else if (activePointers.size === 2) {
+      const pts = Array.from(activePointers.values());
+      lastPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+    }
+  });
+
+  canvas.addEventListener("pointermove", (e) => {
+    if (mode !== "me" || !activePointers.has(e.pointerId)) return;
+    const prev = activePointers.get(e.pointerId);
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (activePointers.size === 1) {
+      const { worldScale } = getReticleMetrics();
+      const dx = (e.clientX - prev.x) / worldScale;
+      const dy = (e.clientY - prev.y) / worldScale;
+      state.cam.targetX = Math.max(0, Math.min(1, state.cam.targetX - dx));
+      state.cam.targetY = Math.max(0, Math.min(state.aspectRatioH, state.cam.targetY - dy));
+    } else if (activePointers.size === 2) {
+      const pts = Array.from(activePointers.values());
+      const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      if (lastPinchDist && lastPinchDist > 10) {
+        const ratio = dist / lastPinchDist;
+        setTargetZoom(state.cam.targetZoom * ratio);
+      }
+      lastPinchDist = dist;
+    }
+  });
+
+  function endPointer(e) {
+    activePointers.delete(e.pointerId);
+    if (activePointers.size < 2) lastPinchDist = null;
+  }
+  canvas.addEventListener("pointerup", endPointer);
+  canvas.addEventListener("pointercancel", endPointer);
+
+  window.addEventListener("wheel", (e) => {
+    if (mode !== "me" || !state.entered || state.composing) return;
+    if (e.ctrlKey || e.metaKey) {
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.12 : 0.89;
+      setTargetZoom(state.cam.targetZoom * factor);
+      return;
+    }
+    const { worldScale } = getReticleMetrics();
+    state.cam.targetX = Math.max(0, Math.min(1, state.cam.targetX + e.deltaX / worldScale));
+    state.cam.targetY = Math.max(0, Math.min(state.aspectRatioH, state.cam.targetY + e.deltaY / worldScale));
+  }, { passive: false });
+
+  // -------------------------------------------------------------------------
+  // [6] 가볍고 매끄러운 방사형 코멘트 발사 + 기존 중앙 데이터 더미 충돌 방식 복원 (렉 제거)
+  // -------------------------------------------------------------------------
+  function spawnMissile(msg) {
+    const centerX = vw * 0.5, centerY = vh * 0.5;
+    const angle = Math.random() * Math.PI * 2;
+    const spawnDist = Math.hypot(vw, vh) * 0.56 + 40;
+    const sx = centerX + Math.cos(angle) * spawnDist;
+    const sy = centerY + Math.sin(angle) * spawnDist;
+    const tx = centerX + (Math.random() - 0.5) * 70;
+    const ty = centerY + (Math.random() - 0.5) * 70;
+    // 완만한 곡선: 시작-끝 직선에서 수직 방향으로 거리의 16~30%만큼 휜 제어점
+    const dist = Math.hypot(tx - sx, ty - sy);
+    const bend = (Math.random() < 0.5 ? -1 : 1) * dist * (0.16 + Math.random() * 0.14);
+    const cx = (sx + tx) / 2 + (-Math.sin(angle)) * bend;
+    const cy = (sy + ty) / 2 + Math.cos(angle) * bend;
+    state.missiles.push({
+      ...msg, sx, sy, cx, cy, tx, ty,
+      start: performance.now(), dur: 1700 + Math.random() * 500,
+      hit: false, trail: []
+    });
+  }
+
+  function triggerImpactAt(x, y, text, color, impactAngle) {
+    const now = performance.now();
+    const cxw = vw * 0.5, cyw = vh * 0.5;
+    state.shocks.push({ x, y, t0: now });
+    state.shakeUntil = now + 450;
+    state.shakeMag = 9;
+
+    // 불꽃/연기
+    for (let i = 0; i < 34; i++) {
+      const ang = (Math.PI * 2 * i) / 34 + (Math.random() - 0.5) * 0.3;
+      const spd = 1.5 + Math.random() * 7;
+      const isSmoke = i % 3 === 0;
+      state.sparks.push({
+        x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
+        r: isSmoke ? 7 + Math.random() * 12 : 2 + Math.random() * 3.5,
+        alpha: 1, decay: isSmoke ? 0.02 : 0.03,
+        color: isSmoke ? "rgba(220,224,255,0.4)" : (i % 2 === 0 ? "#ffffff" : "#ffe600")
+      });
+    }
+
+    // 코멘트 글자 분절: 글자마다 3조각으로 갈라져 사방으로 흩어짐
+    const chars = Array.from(String(text || "")).slice(0, 36);
+    chars.forEach((ch, i) => {
+      const gx = x + (i - chars.length / 2) * 13;
+      for (let sl = 0; sl < 3; sl++) {
+        const a = Math.random() * Math.PI * 2, spd = 1.5 + Math.random() * 6.5;
+        state.glyphs.push({
+          ch, sl, x: gx, y: y + (sl - 1) * 7, t0: now, dur: 1500 + Math.random() * 900,
+          vx: Math.cos(a) * spd + (gx - x) * 0.05, vy: Math.sin(a) * spd - 1.2,
+          rot: 0, vr: (Math.random() - 0.5) * 0.35
+        });
+      }
+    });
+    // 코멘트 상자 파편
+    for (let i = 0; i < 14; i++) {
+      const a = Math.random() * Math.PI * 2, spd = 2 + Math.random() * 8;
+      state.shards.push({
+        x, y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
+        w: 6 + Math.random() * 16, h: 4 + Math.random() * 10,
+        rot: Math.random() * 6, vr: (Math.random() - 0.5) * 0.5,
+        t0: now, dur: 1200 + Math.random() * 900, color: i % 2 ? THEME_BLUE : "#ffffff"
+      });
+    }
+
+    // 중앙 데이터 더미: 충격파로 밀려나며 회전/뒤섞임 + 가까운 조각은 파쇄
+    const items = state.stackItems.map(it => {
+      const ix = cxw + (it.ox || 0), iy = cyw + (it.oy || 0);
+      return { it, ix, iy, d: Math.hypot(ix - x, iy - y) };
+    }).sort((a, b) => a.d - b.d);
+    let crushed = 0;
+    items.forEach(({ it, ix, iy, d }, rank) => {
+      if (d > 300) return;
+      const k = 1 - d / 300;
+      const ux = (ix - x) / Math.max(1, d) + (Math.random() - 0.5) * 0.7;
+      const uy = (iy - y) / Math.max(1, d) + (Math.random() - 0.5) * 0.7;
+      it.vx = (it.vx || 0) + ux * (5 + 15 * k);
+      it.vy = (it.vy || 0) + uy * (5 + 15 * k);
+      it.vr = (it.vr || 0) + (Math.random() - 0.5) * 0.6 * (0.4 + k);
+      it.broken = true;
+      if (rank < 7 && !it.isCommentFrag) {
+        const img = getSnapImg(it.snapDataUrl);
+        const w = it.w || 84, h = it.h || 64;
+        for (let q = 0; q < 6; q++) {
+          const fx = Math.random() * 0.7, fy = Math.random() * 0.7, fw = 0.2 + Math.random() * 0.3, fh = 0.2 + Math.random() * 0.3;
+          const a = Math.random() * Math.PI * 2, spd = 2 + Math.random() * 9 * (0.5 + k);
+          state.shards.push({
+            x: ix + (fx - 0.5) * w, y: iy + (fy - 0.5) * h,
+            vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
+            w: w * fw, h: h * fh, rot: it.rot || 0, vr: (Math.random() - 0.5) * 0.5,
+            t0: now, dur: 1400 + Math.random() * 1000, color: it.color || "#2b238a",
+            img, fx, fy, fw, fh
+          });
+        }
+        if (crushed < 2 && state.stackItems.length > 12 && k > 0.5) {
+          it.dead = true; crushed++;
+        }
+      }
+    });
+    state.stackItems = state.stackItems.filter(it => !it.dead);
+    if (state.shards.length > 400) state.shards.splice(0, state.shards.length - 400);
+    if (state.glyphs.length > 360) state.glyphs.splice(0, state.glyphs.length - 360);
+
+    state.stackItems.push({
+      id: "cmt_frag_" + Date.now() + "_" + Math.random().toString(36).slice(2, 5),
+      isCommentFrag: true, broken: true, text,
+      color: color || THEME_BLUE,
+      ox: (x - cxw) + (Math.random() - 0.5) * 60,
+      oy: (y - cyw) + (Math.random() - 0.5) * 60,
+      rot: impactAngle + (Math.random() - 0.5) * 0.5, ts: Date.now()
+    });
+    if (state.stackItems.length > 90) state.stackItems.shift();
+  }
+
+  function captureCurrentObservationSnapshot() {
+    const box = findTileAt(state.cam.targetX, state.cam.targetY);
+    const tile = box ? box.tile : { id: "unknown", label: "UNKNOWN" };
+    let dataUrl = "";
+    try {
+      const mini = document.createElement("canvas");
+      mini.width = 140; mini.height = 140;
+      const mctx = mini.getContext("2d");
+      const src = getImageSource(tile, true);
+      if (src && (src.complete || src.tagName === "CANVAS")) {
+        const sw = src.naturalWidth || src.width || 200;
+        const sh = src.naturalHeight || src.height || 200;
+        const relX = Math.max(0, Math.min(1, (state.cam.targetX - (box ? box.x : 0)) / Math.max(0.01, box ? box.w : 1)));
+        const relY = Math.max(0, Math.min(1, (state.cam.targetY - (box ? box.y : 0)) / Math.max(0.01, box ? box.h : 1)));
+        const cropW = Math.min(sw, sw * 0.45);
+        const cropH = Math.min(sh, sh * 0.45);
+        const sx = Math.max(0, Math.min(sw - cropW, relX * sw - cropW * 0.5));
+        const sy = Math.max(0, Math.min(sh - cropH, relY * sh - cropH * 0.5));
+        mctx.drawImage(src, sx, sy, cropW, cropH, 0, 0, 140, 140);
+        dataUrl = mini.toDataURL("image/jpeg", 0.72);
+      }
+    } catch (e) {}
+
+    // 같은 자리에 머물러도 9초 배수마다 매번 다른 랜덤 크기와 비율로 중앙 더미에 배치
+    const shapeRoll = Math.random();
+    let w, h;
+    if (shapeRoll < 0.22) {
+      w = 90 + Math.random() * 130;
+      h = 22 + Math.random() * 34;
+    } else if (shapeRoll < 0.44) {
+      w = 24 + Math.random() * 36;
+      h = 80 + Math.random() * 120;
+    } else if (shapeRoll < 0.72) {
+      w = 34 + Math.random() * 64;
+      h = 30 + Math.random() * 60;
+    } else {
+      w = 88 + Math.random() * 76;
+      h = 68 + Math.random() * 64;
+    }
+
+    const angle = Math.random() * Math.PI * 2;
+    const radius = Math.pow(Math.random(), 0.65) * 145;
+    const item = {
+      id: "cap_" + Date.now() + "_" + Math.random().toString(36).slice(2, 5),
+      tileId: tile.id,
+      label: tile.label || tile.id,
+      color: state.profile.color,
+      initial: state.profile.initial,
+      ox: Math.cos(angle) * radius,
+      oy: Math.sin(angle) * radius * 0.78,
+      w,
+      h,
+      rot: (Math.random() - 0.5) * 0.45,
+      snapDataUrl: dataUrl,
+      ts: Date.now()
+    };
+    publishStackCapture(item);
+  }
+
+  // ---- 디자인: 흰 바탕은 파랑으로 빠지고 글자·어두운 부분만 번진 얼룩으로 남김 ----
+  const blobCache = new Map();
+  function makeBlob(src) {
+    const sw = src.naturalWidth || src.width, sh = src.naturalHeight || src.height;
+    const step = (from, fw, fh, long) => {
+      const m = Math.min(1, long / Math.max(fw, fh));
+      const c = document.createElement("canvas");
+      c.width = Math.max(2, Math.round(fw * m)); c.height = Math.max(2, Math.round(fh * m));
+      const x = c.getContext("2d");
+      x.imageSmoothingEnabled = true; x.imageSmoothingQuality = "high";
+      x.drawImage(from, 0, 0, c.width, c.height);
+      return c;
+    };
+    const a = step(src, sw, sh, 112);
+    const c = step(a, a.width, a.height, 28);
+    const x = c.getContext("2d");
+    try {
+      const d = x.getImageData(0, 0, c.width, c.height), px = d.data;
+      for (let i = 0; i < px.length; i += 4) {
+        const l = (px[i] + px[i + 1] + px[i + 2]) / 3;
+        px[i + 3] = Math.min(255, (255 - l) * 10);
+      }
+      x.putImageData(d, 0, 0);
+    } catch (e) {}
+    return c;
+  }
+  function drawBlob(tile, x, y, w, h) {
+    const key = tile.id + "|" + (tile.url || "");
+    let b = blobCache.get(key);
+    if (!b) {
+      const src = getImageSource(tile, false);
+      const ok = src && (src.tagName === "CANVAS" || (src.complete && src.naturalWidth > 0));
+      if (!ok) return;
+      b = makeBlob(src);
+      blobCache.set(key, b);
+    }
+    ctx.globalAlpha = 1;
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(b, x, y, w, h);
+  }
+  function drawProfileDot(x, y, p, r) {
+    ctx.save();
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fillStyle = p.color || "#777"; ctx.fill();
+    ctx.lineWidth = 2.5; ctx.strokeStyle = "#fff"; ctx.stroke();
+    ctx.fillStyle = "#fff"; ctx.font = `800 ${Math.round(r * 0.85)}px sans-serif`;
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText((p.initial || "?").slice(0, 2).toUpperCase(), x, y + 0.5);
+    ctx.restore();
+  }
+
+  function renderMe(now) {
+    state.cam.x += (state.cam.targetX - state.cam.x) * 0.18;
+    state.cam.y += (state.cam.targetY - state.cam.y) * 0.18;
+    state.cam.zoom += (state.cam.targetZoom - state.cam.zoom) * 0.2;
+
+    const { side, cx, cy, worldScale } = getReticleMetrics();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = THEME_BLUE;
+    ctx.fillRect(0, 0, vw, vh);
+
+    for (const box of state.tilesLayout) {
+      const sx = cx + (box.x - state.cam.x) * worldScale;
+      const sy = cy + (box.y - state.cam.y) * worldScale;
+      const sw = box.w * worldScale;
+      const sh = box.h * worldScale;
+      if (sx + sw < -80 || sx > vw + 80 || sy + sh < -80 || sy > vh + 80) continue;
+      drawBlob(box.tile, sx, sy, sw, sh);
+    }
+
+    const peerList = Object.values(state.peers).filter(p => p.id !== clientId && p.entered);
+    for (const p of peerList) {
+      const px = cx + (p.x - state.cam.x) * worldScale;
+      const py = cy + (p.y - state.cam.y) * worldScale;
+      const pSize = side * 0.88;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(px - pSize / 2, py - pSize / 2, pSize, pSize);
+      ctx.clip();
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(px - pSize / 2, py - pSize / 2, pSize, pSize);
+      ctx.globalAlpha = 1;
+      for (const box of state.tilesLayout) {
+        const sx = cx + (box.x - state.cam.x) * worldScale;
+        const sy = cy + (box.y - state.cam.y) * worldScale;
+        const sw = box.w * worldScale;
+        const sh = box.h * worldScale;
+        if (sx + sw < px - pSize || sx > px + pSize || sy + sh < py - pSize || sy > py + pSize) continue;
+        const img = getImageSource(box.tile, false);
+        if (img && (img.complete || img.tagName === "CANVAS")) {
+          ctx.drawImage(img, sx, sy, sw, sh);
+        }
+      }
+      ctx.restore();
+
+      ctx.save();
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(px - pSize / 2, py - pSize / 2, pSize, pSize);
+      ctx.restore();
+      // 프로필이 선 위에 온전히 얹어지도록 별도 레이어로 그림
+      drawProfileDot(px - pSize / 2, py - pSize / 2, p, 12);
+    }
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(cx - side / 2, cy - side / 2, side, side);
+    ctx.clip();
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(cx - side / 2, cy - side / 2, side, side);
+
+    for (const box of state.tilesLayout) {
+      const sx = cx + (box.x - state.cam.x) * worldScale;
+      const sy = cy + (box.y - state.cam.y) * worldScale;
+      const sw = box.w * worldScale;
+      const sh = box.h * worldScale;
+      if (sx + sw < cx - side / 2 || sx > cx + side / 2 || sy + sh < cy - side / 2 || sy > cy + side / 2) continue;
+      const img = getImageSource(box.tile, true);
+      if (img && (img.complete || img.tagName === "CANVAS")) {
+        ctx.drawImage(img, sx, sy, sw, sh);
+      }
+    }
+    ctx.restore();
+    // 테두리를 먼저 그리고 프로필을 그 위에 얹어 선이 프로필을 관통하지 않게 함
+    ctx.save();
+    ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2;
+    ctx.strokeRect(cx - side / 2, cy - side / 2, side, side);
+    ctx.restore();
+    if (state.entered) drawProfileDot(cx - side / 2, cy - side / 2, state.profile, 14);
+
+    // [4] 1초 이상 머무르면 코멘트 버튼(➤) 활성화 및 중앙 더미 포착
+    if (state.entered && !state.composing) {
+      const movedDist = Math.hypot(state.cam.targetX - state.lastStillX, state.cam.targetY - state.lastStillY);
+      if (movedDist > 0.015) {
+        state.lastStillX = state.cam.targetX;
+        state.lastStillY = state.cam.targetY;
+        state.stillSince = now;
+        state.dwellCaptureCount = 0;
+        elDwellBtn.style.display = "none";
+      } else {
+        const heldSec = (now - state.stillSince) / 1000;
+        if (heldSec >= 1.0) {
+          elDwellBtn.style.display = "flex";
+        }
+        const targetCaptureCount = Math.floor(heldSec / 9.0);
+        if (targetCaptureCount > state.dwellCaptureCount) {
+          state.dwellCaptureCount = targetCaptureCount;
+          captureCurrentObservationSnapshot();
+          showToast(`${targetCaptureCount * 9}초 체류 — 중앙 더미 집적됨`);
+        }
+      }
+    }
+  }
+
+  const snapImgCache = new Map();
+  function getSnapImg(dataUrl) {
+    if (!dataUrl) return null;
+    if (snapImgCache.has(dataUrl)) return snapImgCache.get(dataUrl);
+    const img = new Image();
+    img.src = dataUrl;
+    snapImgCache.set(dataUrl, img);
+    return img;
+  }
+
+  function renderScreen(now) {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = THEME_BLUE;
+    ctx.fillRect(0, 0, vw, vh);
+    if (now < state.shakeUntil) {   // 충돌 순간 화면 흔들림
+      const k = (state.shakeUntil - now) / 450;
+      ctx.translate((Math.random() - 0.5) * state.shakeMag * k * 2, (Math.random() - 0.5) * state.shakeMag * k * 2);
+    }
+
+    // [5] 전체 레이아웃 사각형이 스크린 비율에 맞게 화면 중앙에 안정적으로 들어오도록 스케일링
+    const sc = Math.min((vw * 0.90) / 1.0, (vh * 0.90) / state.aspectRatioH);
+    const mapW = sc, mapH = sc * state.aspectRatioH;
+    const mapX = (vw - mapW) * 0.5;
+    const mapY = (vh - mapH) * 0.5;
+    const scaleX = sc, scaleY = sc;
+
+    for (const box of state.tilesLayout) {
+      const x = mapX + box.x * scaleX, y = mapY + box.y * scaleY;
+      const w = box.w * scaleX, h = box.h * scaleY;
+      if (x + w < 0 || x > vw || y + h < 0 || y > vh) continue;
+      drawBlob(box.tile, x, y, w, h);
+    }
+
+    // 배경 이미지 위에 파란 막을 덮어 전체적으로 눌러줌 (얼룩의 형태는 유지)
+    ctx.fillStyle = "rgba(28, 12, 204, 0.48)";
+    ctx.fillRect(-30, -30, vw + 60, vh + 60);
+
+    const activePeers = Object.values(state.peers).filter(p => p.entered);
+    // 이동궤적: 오래된 구간은 옅고 가늘게, 최근 구간은 굵고 선명하게 (흰 외곽선 + 플레이어 색)
+    for (const p of activePeers) {
+      const tr = p.trail;
+      if (!tr || tr.length < 2) continue;
+      const n = tr.length;
+      ctx.save();
+      ctx.lineCap = "round"; ctx.lineJoin = "round";
+      for (let k = 1; k < n; k++) {
+        const f = k / n;
+        const ax = mapX + tr[k - 1].x * scaleX, ay = mapY + tr[k - 1].y * scaleY;
+        const bx = mapX + tr[k].x * scaleX, by = mapY + tr[k].y * scaleY;
+        ctx.globalAlpha = 0.25 + 0.75 * f;
+        ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 3 + f * 5;
+        ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+        ctx.globalAlpha = 0.4 + 0.6 * f;
+        ctx.strokeStyle = p.color || "#ffffff"; ctx.lineWidth = 1.5 + f * 3.5;
+        ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+      }
+      for (let k = 0; k < n; k += 4) {
+        ctx.globalAlpha = 0.25 + 0.6 * (k / n);
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath(); ctx.arc(mapX + tr[k].x * scaleX, mapY + tr[k].y * scaleY, 2.6, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+    for (const p of activePeers) {
+      const px = mapX + p.x * scaleX;
+      const py = mapY + p.y * scaleY;
+      const sq = getReticleWorldSize() * scaleX;
+
+      ctx.save();
+      ctx.beginPath(); ctx.rect(px - sq / 2, py - sq / 2, sq, sq); ctx.clip();
+      ctx.fillStyle = "#ffffff"; ctx.fillRect(px - sq / 2, py - sq / 2, sq, sq);
+      ctx.globalAlpha = 1;
+      for (const box of state.tilesLayout) {
+        const bx = mapX + box.x * scaleX, by = mapY + box.y * scaleY;
+        const bw = box.w * scaleX, bh = box.h * scaleY;
+        if (bx + bw < px - sq / 2 || bx > px + sq / 2 || by + bh < py - sq / 2 || by > py + sq / 2) continue;
+        const img = getImageSource(box.tile, false);
+        if (img && (img.complete || img.tagName === "CANVAS")) ctx.drawImage(img, bx, by, bw, bh);
+      }
+      ctx.restore();
+
+      ctx.save();
+      ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2;
+      ctx.strokeRect(px - sq / 2, py - sq / 2, sq, sq);
+      ctx.restore();
+
+      // [1] 좌측 상단 네모 선과 프로필 원이 겹치지 않도록, 프로필 원의 반지름만큼 바깥쪽 좌상단에 배치해 선 위에 깔끔하게 얹히게 함
+      const dotR = Math.max(11, Math.min(16, sq * 0.18));
+      drawProfileDot(px - sq / 2 - dotR * 0.65, py - sq / 2 - dotR * 0.65, p, dotR);
+    }
+
+    // 중앙 집적 데이터 더미 렌더링 (움직임 제거 & 가벼운 렌더링)
+    const centerX = vw * 0.5;
+    const centerY = vh * 0.5;
+    for (let i = 0; i < state.stackItems.length; i++) {
+      const it = state.stackItems[i];
+      if (it.vx || it.vy) {
+        it.ox = (it.ox || 0) + it.vx; it.oy = (it.oy || 0) + it.vy;
+        it.rot = (it.rot || 0) + (it.vr || 0);
+        it.vx *= 0.92; it.vy *= 0.92; it.vr = (it.vr || 0) * 0.94;
+        const lx = vw * 0.46, ly = vh * 0.44;
+        if (Math.abs(it.ox) > lx) { it.ox = Math.sign(it.ox) * lx; it.vx *= -0.5; }
+        if (Math.abs(it.oy) > ly) { it.oy = Math.sign(it.oy) * ly; it.vy *= -0.5; }
+        if (Math.abs(it.vx) < 0.03 && Math.abs(it.vy) < 0.03) { it.vx = 0; it.vy = 0; }
+      }
+      const ix = centerX + (it.ox || 0);
+      const iy = centerY + (it.oy || 0);
+
+      ctx.save();
+      ctx.translate(ix, iy);
+      ctx.rotate(it.rot || 0);
+
+      if (it.isCommentFrag) {
+        ctx.fillStyle = it.color || THEME_BLUE;
+        ctx.fillRect(-70, -14, 140, 28);
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 12px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(it.text.slice(0, 24), 0, 1);
+      } else {
+        const w = it.w || 84;
+        const h = it.h || 64;
+        const sImg = getSnapImg(it.snapDataUrl);
+        if (sImg && sImg.complete && sImg.naturalWidth > 0) {
+          ctx.drawImage(sImg, -w / 2, -h / 2, w, h);
+        } else {
+          ctx.fillStyle = it.color || "#2b238a";
+          ctx.fillRect(-w / 2, -h / 2, w, h);
+        }
+      }
+      ctx.restore();
+    }
+
+    // 코멘트 미사일: 발사(작게 시작·가속) → 완만한 곡선 비행(꼬리) → 중앙에 꽂힘
+    for (let i = state.missiles.length - 1; i >= 0; i--) {
+      const m = state.missiles[i];
+      const t = Math.min(1, (now - m.start) / m.dur);
+      const e = Math.pow(t, 1.75);
+      const inv = 1 - e;
+      const x = inv * inv * m.sx + 2 * inv * e * m.cx + e * e * m.tx;
+      const y = inv * inv * m.sy + 2 * inv * e * m.cy + e * e * m.ty;
+      const dx = 2 * inv * (m.cx - m.sx) + 2 * e * (m.tx - m.cx);
+      const dy = 2 * inv * (m.cy - m.sy) + 2 * e * (m.ty - m.cy);
+      const ang = Math.atan2(dy, dx);
+
+      m.trail.push({ x, y });
+      if (m.trail.length > 28) m.trail.shift();
+      ctx.save();
+      ctx.lineCap = "round";
+      for (let k = 1; k < m.trail.length; k++) {
+        const f = k / m.trail.length, a = m.trail[k - 1], b = m.trail[k];
+        ctx.globalAlpha = f * 0.75;
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 1 + f * 7;
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+      }
+      ctx.restore();
+
+      const text = String(m.text || "").slice(0, 30);
+      const sc = 0.7 + 0.3 * Math.min(1, t * 4);
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(Math.cos(ang) < 0 ? ang + Math.PI : ang);   // 글자는 항상 뒤집히지 않게
+      ctx.scale(sc, sc);
+      ctx.font = "800 15px sans-serif";
+      const tw = Math.min(320, ctx.measureText(text).width + 28);
+      ctx.shadowColor = "rgba(255,255,255,0.85)";
+      ctx.shadowBlur = 14;
+      ctx.fillStyle = THEME_BLUE;
+      ctx.fillRect(-tw / 2, -15, tw, 30);
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2;
+      ctx.strokeRect(-tw / 2, -15, tw, 30);
+      ctx.fillStyle = "#ffffff"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(text, 0, 1);
+      ctx.restore();
+
+      // 진행 방향 선두의 광점
+      const hx = x + Math.cos(ang) * (tw * sc / 2), hy = y + Math.sin(ang) * (tw * sc / 2);
+      const gl = ctx.createRadialGradient(hx, hy, 0, hx, hy, 16);
+      gl.addColorStop(0, "rgba(255,255,255,0.95)"); gl.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.save(); ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(hx, hy, 16, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+
+      if (t >= 1 && !m.hit) {
+        m.hit = true;
+        triggerImpactAt(hx, hy, text, m.color, ang);
+        state.missiles.splice(i, 1);
+      }
+    }
+
+    for (let i = state.sparks.length - 1; i >= 0; i--) {
+      const sp = state.sparks[i];
+      sp.x += sp.vx;
+      sp.y += sp.vy;
+      sp.vx *= 0.94;
+      sp.vy *= 0.94;
+      sp.alpha -= sp.decay;
+      if (sp.alpha <= 0) {
+        state.sparks.splice(i, 1);
+        continue;
+      }
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, sp.alpha);
+      ctx.fillStyle = sp.color;
+      ctx.beginPath();
+      ctx.arc(sp.x, sp.y, sp.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 충격파
+    for (let i = state.shocks.length - 1; i >= 0; i--) {
+      const sh = state.shocks[i], u = (now - sh.t0) / 950;
+      if (u >= 1) { state.shocks.splice(i, 1); continue; }
+      ctx.save();
+      if (u < 0.22) {
+        ctx.globalAlpha = (1 - u / 0.22) * 0.6;
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath(); ctx.arc(sh.x, sh.y, 50 + u * 500, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalAlpha = (1 - u) * 0.9;
+      ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1 + 4 * (1 - u);
+      ctx.beginPath(); ctx.arc(sh.x, sh.y, 18 + u * 300, 0, Math.PI * 2); ctx.stroke();
+      ctx.globalAlpha = (1 - u) * 0.5;
+      ctx.strokeStyle = "rgba(190,200,255,1)"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(sh.x, sh.y, 10 + u * 190, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
+    // 중앙 더미/상자 파편
+    for (let i = state.shards.length - 1; i >= 0; i--) {
+      const sd = state.shards[i], u = (now - sd.t0) / sd.dur;
+      if (u >= 1) { state.shards.splice(i, 1); continue; }
+      sd.x += sd.vx; sd.y += sd.vy; sd.vx *= 0.96; sd.vy = sd.vy * 0.96 + 0.05; sd.rot += sd.vr;
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, (1 - u) * 1.6);
+      ctx.translate(sd.x, sd.y); ctx.rotate(sd.rot);
+      const im = sd.img;
+      if (im && im.complete && im.naturalWidth > 0) {
+        ctx.drawImage(im, sd.fx * im.naturalWidth, sd.fy * im.naturalHeight, sd.fw * im.naturalWidth, sd.fh * im.naturalHeight, -sd.w / 2, -sd.h / 2, sd.w, sd.h);
+      } else {
+        ctx.fillStyle = sd.color; ctx.fillRect(-sd.w / 2, -sd.h / 2, sd.w, sd.h);
+      }
+      ctx.strokeStyle = "rgba(255,255,255,0.8)"; ctx.lineWidth = 1;
+      ctx.strokeRect(-sd.w / 2, -sd.h / 2, sd.w, sd.h);
+      ctx.restore();
+    }
+    // 코멘트 글자 조각 (글자당 3등분)
+    for (let i = state.glyphs.length - 1; i >= 0; i--) {
+      const g = state.glyphs[i], u = (now - g.t0) / g.dur;
+      if (u >= 1) { state.glyphs.splice(i, 1); continue; }
+      g.x += g.vx; g.y += g.vy; g.vx *= 0.975; g.vy = g.vy * 0.975 + 0.07; g.rot += g.vr;
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, (1 - u) * 1.8);
+      ctx.translate(g.x, g.y); ctx.rotate(g.rot);
+      ctx.beginPath(); ctx.rect(-14, -11 + g.sl * 7.4, 28, 7.4); ctx.clip();
+      ctx.font = "800 22px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillStyle = "#ffffff"; ctx.fillText(g.ch, 0, 0);
+      ctx.restore();
+    }
+
+    const totalDwellSec = Math.round(Object.values(state.dwellMap).reduce((a, b) => a + b, 0));
+    const threshold = state.cfg.thresholdSec || 120;
+    if (totalDwellSec >= threshold) {
+      if (!state.nextGlitchAt) {
+        state.nextGlitchAt = now + 20000 + Math.random() * 25000;   // 임계치 도달 후에도 한참 뒤에 처음 출현
+      } else if (now > state.nextGlitchAt && now >= state.glitchUntil) {
+        startDatamosh(now, 3500 + Math.random() * 3500);
+        state.nextGlitchAt = now + 70000 + Math.random() * 80000;   // 이후 1~2.5분 간격으로 드물게
+      }
+    }
+
+    if (now < state.glitchUntil) {
+      renderTrueDatamosh(now);
+    } else {
+      state.moshSnapshot = null;
+    }
+
+    elScreenHud.textContent =
+      `관객 ${activePeers.length}명 · 축적 ${totalDwellSec}s / ${threshold}s · 조각 ${state.stackItems.length}개  [F키: 데이터모쉬 테스트]`;
+  }
+
+  function startDatamosh(now, durationMs) {
+    state.glitchUntil = now + durationMs;
+    state.moshStart = now;
+    state.moshBlinkAt = now + 400 + Math.random() * 600;
+    state.moshOffUntil = 0;
+    state.moshPhase = Math.floor(Math.random() * 5);
+    try {
+      const bw = 480;
+      const bh = Math.max(240, Math.round(bw * (vh / Math.max(1, vw))));
+      const snap = document.createElement("canvas");
+      snap.width = bw;
+      snap.height = bh;
+      snap.getContext("2d").drawImage(canvas, 0, 0, bw, bh);
+      state.moshSnapshot = snap;
+      state.moshLastStep = 0;
+    } catch (e) {
+      state.moshSnapshot = null;
+    }
+  }
+
+  function renderTrueDatamosh(now) {
+    const vid = state.videoEl;
+    const hasVideo = vid && vid.readyState >= 2 && vid.videoWidth > 0;
+    if (hasVideo && vid.paused) vid.play().catch(() => {});
+    if (!state.moshSnapshot) {
+      startDatamosh(now, Math.max(1200, state.glitchUntil - now));
+      if (!state.moshSnapshot) return;
+    }
+    const buf = state.moshSnapshot, bctx = buf.getContext("2d");
+    const bw = buf.width, bh = buf.height;
+    const total = Math.max(1, state.glitchUntil - state.moshStart);
+    const el = now - state.moshStart;
+    const u = Math.min(1, Math.max(0, el / total));
+    const env = Math.pow(Math.sin(Math.PI * u), 0.7);          // 서서히 스며들고 서서히 사라짐
+    const mode = (Math.floor(el / 800) + state.moshPhase) % 5; // 약 0.8초마다 해체 방식이 바뀜
+    const shimmer = 0.5 + 0.5 * Math.sin(el * 0.0017) * Math.sin(el * 0.00071 + 1.1); // 일렁이는 불투명도
+
+    // 깜박이며 사라졌다가 다시 나타남
+    if (now > state.moshBlinkAt) {
+      state.moshOffUntil = now + 50 + Math.random() * 280;
+      state.moshBlinkAt = now + 300 + Math.random() * 1200;
+    }
+    const off = now < state.moshOffUntil;
+    const flick = Math.random() < 0.05 ? 1.7 : 1;
+    const alpha = off ? 0 : Math.min(0.5, env * (0.08 + 0.30 * shimmer) * flick);
+
+    if (now - (state.moshLastStep || 0) >= 40) {
+      state.moshLastStep = now;
+      bctx.imageSmoothingEnabled = false;
+      const vw2 = hasVideo ? vid.videoWidth : 0, vh2 = hasVideo ? vid.videoHeight : 0;
+
+      if (mode === 0) {                      // 매크로블록: 영상 조각이 네모로 박힘
+        if (hasVideo) {
+          const n = 4 + Math.floor(Math.random() * 6);
+          for (let k = 0; k < n; k++) {
+            const rx = Math.random(), ry = Math.random(), rw = 0.1 + Math.random() * 0.3, rh = 0.08 + Math.random() * 0.22;
+            bctx.globalAlpha = 0.5 + Math.random() * 0.4;
+            bctx.drawImage(vid, rx * vw2, ry * vh2, rw * vw2, rh * vh2, rx * bw, ry * bh, rw * bw, rh * bh);
+          }
+          bctx.globalAlpha = 1;
+        }
+      } else if (mode === 1) {               // 수평 찢김: 띠 모양으로 밀려남
+        const n = 3 + Math.floor(Math.random() * 4);
+        for (let k = 0; k < n; k++) {
+          const y = Math.random() * bh, h = 3 + Math.random() * 22, sh = (Math.random() - 0.5) * 90;
+          if (hasVideo && Math.random() < 0.6) {
+            bctx.globalAlpha = 0.7;
+            bctx.drawImage(vid, 0, (y / bh) * vh2, vw2, (h / bh) * vh2, sh, y, bw, h);
+            bctx.globalAlpha = 1;
+          } else {
+            bctx.drawImage(buf, 0, y, bw, h, sh, y, bw, h);
+          }
+        }
+      } else if (mode === 2) {               // 침식: 구멍이 뚫리고 그 안으로 영상이 비침
+        const n = 4 + Math.floor(Math.random() * 6);
+        for (let k = 0; k < n; k++) {
+          bctx.clearRect(Math.random() * bw, Math.random() * bh, 10 + Math.random() * 60, 8 + Math.random() * 40);
+        }
+        if (hasVideo) {
+          bctx.globalCompositeOperation = "destination-over";
+          bctx.drawImage(vid, 0, 0, bw, bh);
+          bctx.globalCompositeOperation = "source-over";
+        }
+      } else if (mode === 3) {               // 수직 번짐: 한 줄이 아래로 늘어남
+        const n = 3 + Math.floor(Math.random() * 5);
+        for (let k = 0; k < n; k++) {
+          const x = Math.random() * bw, w = 3 + Math.random() * 26, y = Math.random() * bh;
+          bctx.globalAlpha = 0.8;
+          bctx.drawImage(buf, x, y, w, 1, x, 0, w, bh);
+        }
+        bctx.globalAlpha = 1;
+      } else {                               // 잔상: 좌우로 어긋난 에코
+        bctx.globalAlpha = 0.35;
+        if (hasVideo) {
+          bctx.drawImage(vid, -6, 0, bw, bh);
+          bctx.drawImage(vid, 6, 0, bw, bh);
+        } else {
+          bctx.drawImage(buf, -8, 0, bw, bh);
+          bctx.drawImage(buf, 8, 0, bw, bh);
+        }
+        bctx.globalAlpha = 1;
+      }
+
+      // 공통: 끌리는 모션벡터 잔상
+      const drift = 3 + Math.floor(shimmer * 6);
+      for (let k = 0; k < drift; k++) {
+        const sx = Math.random() * (bw - 32), sy = Math.random() * (bh - 20);
+        const sw = 22 + Math.random() * 100, sh = 10 + Math.random() * 44;
+        bctx.drawImage(buf, sx, sy, sw, sh, sx + (Math.random() - 0.45) * 22, sy + (Math.random() - 0.5) * 8, Math.random() < 0.25 ? sw * 1.8 : sw, sh);
+      }
+    }
+
+    if (alpha > 0.005) {
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.imageSmoothingEnabled = false;
+      ctx.globalAlpha = alpha;
+      ctx.drawImage(buf, 0, 0, canvas.width, canvas.height);
+      ctx.restore();
+    }
+  }
+
+  window.addEventListener("keydown", (e) => {
+    if (e.key.toLowerCase() === "f" && mode === "screen") {
+      startDatamosh(performance.now(), 4500);
+      showToast("데이터모쉬(Datamosh) 송출 발동");
+    }
+  });
+
+  // -------------------------------------------------------------------------
+  // 관리자 (#admin) Supabase Storage 업로드 & 설정 저장
+  // -------------------------------------------------------------------------
+  const elAdminStatus = document.getElementById("adminStatus");
+  const setStatus = (t) => { elAdminStatus.textContent = t; };
+
+  async function testSupabaseConnection() {
+    setStatus("Supabase 연결 확인 중...");
+    try {
+      const { error: dbError } = await supabaseClient
+        .from("kimsasil_config")
+        .select("id")
+        .limit(1);
+      if (dbError) throw new Error("Database: " + dbError.message);
+
+      const { error: storageError } = await supabaseClient.storage
+        .from(STORAGE_BUCKET)
+        .list("", { limit: 1 });
+      if (storageError) throw new Error("Storage: " + storageError.message);
+
+      setStatus(`연결 성공! Database + Storage ('${STORAGE_BUCKET}') 정상 응답`);
+      return true;
+    } catch (err) {
+      setStatus("연결 확인 실패: " + err.message);
+      return false;
+    }
+  }
+
+  document.getElementById("testConnectionBtn").onclick = testSupabaseConnection;
+
+  async function uploadToSupabaseStorage(blobOrFile, folder, ext = "jpg") {
+    const fileName = `${folder}/${Date.now()}_${Math.random().toString(36).slice(2, 7)}.${ext}`;
+    const { error } = await supabaseClient.storage
+      .from(STORAGE_BUCKET)
+      .upload(fileName, blobOrFile, { upsert: true, contentType: blobOrFile.type || "image/jpeg" });
+
+    if (error) {
+      throw new Error(`Storage 업로드 실패 (${error.message}) — Supabase Storage에 '${STORAGE_BUCKET}' 버킷을 Public으로 생성하세요.`);
+    }
+    const { data } = supabaseClient.storage.from(STORAGE_BUCKET).getPublicUrl(fileName);
+    return data.publicUrl;
+  }
+
+  async function measureAspectFromUrl(url) {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = () => resolve((img.naturalWidth || 1) / (img.naturalHeight || 1));
+      img.onerror = () => resolve(1.0);
+      img.src = url;
+    });
+  }
+
+  document.getElementById("fileImages").onchange = async (e) => {
+    const files = sortFilesByNumber(Array.from(e.target.files || []));
+    if (!files.length) return;
+    setStatus(`${files.length}개 파일 번호순 정렬 후 처리 중...`);
+    const added = [];
+    try {
+      for (const f of files) {
+        if (f.type === "application/pdf" && window.pdfjsLib) {
+          const buf = await f.arrayBuffer();
+          const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+          for (let p = 1; p <= pdf.numPages; p++) {
+            setStatus(`PDF '${f.name}' ${p}/${pdf.numPages} 페이지 변환 및 업로드 중...`);
+            const page = await pdf.getPage(p);
+            const vp = page.getViewport({ scale: 1.8 });
+            const c = document.createElement("canvas");
+            c.width = vp.width; c.height = vp.height;
+            await page.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise;
+            const blob = await new Promise(res => c.toBlob(res, "image/jpeg", 0.86));
+            const url = await uploadToSupabaseStorage(blob, "tiles", "jpg");
+            added.push({
+              id: "pdf_" + Date.now() + "_" + p + "_" + Math.random().toString(36).slice(2, 5),
+              kind: "doc",
+              url,
+              aspect: c.width / c.height,
+              label: `${f.name} (p.${p})`
+            });
+          }
+        } else {
+          setStatus(`이미지 '${f.name}' 업로드 중...`);
+          const ext = (f.name.split(".").pop() || "jpg").toLowerCase();
+          const url = await uploadToSupabaseStorage(f, "tiles", ext);
+          const aspect = await measureAspectFromUrl(url);
+          added.push({
+            id: "img_" + Date.now() + "_" + Math.random().toString(36).slice(2, 5),
+            kind: "doc",
+            url,
+            aspect,
+            label: f.name
+          });
+        }
+      }
+      const nextTiles = [...(state.cfg.tiles || []), ...added];
+      state.cfg.tiles = nextTiles;
+      computeLayout();
+      const { error } = await supabaseClient
+        .from("kimsasil_config")
+        .upsert({ id: "main", tiles: nextTiles });
+      if (error) throw new Error("DB 저장 실패: " + error.message);
+      setStatus(`완료! 총 ${added.length}개 에셋이 순서대로 저장되었습니다. (누적 ${nextTiles.length}개)`);
+    } catch (err) {
+      setStatus("오류: " + err.message);
+    }
+  };
+
+  document.getElementById("fileCarousel").onchange = async (e) => {
+    const files = sortFilesByNumber(Array.from(e.target.files || []));
+    if (!files.length) return;
+    setStatus(`캐러셀 ${files.length}장을 번호순(1→${files.length})으로 가로 연결 중...`);
+    try {
+      const bitmaps = await Promise.all(files.map(f => createImageBitmap(f)));
+      const targetH = 1000;
+      let totalW = 0;
+      const widths = bitmaps.map(bm => {
+        const w = Math.round((bm.width / bm.height) * targetH);
+        totalW += w;
+        return w;
+      });
+
+      const stripCanvas = document.createElement("canvas");
+      stripCanvas.width = Math.min(8192, totalW);
+      stripCanvas.height = targetH;
+      const sctx = stripCanvas.getContext("2d");
+      const scaleRatio = stripCanvas.width / totalW;
+
+      let cursorX = 0;
+      bitmaps.forEach((bm, idx) => {
+        const dw = widths[idx] * scaleRatio;
+        sctx.drawImage(bm, cursorX, 0, dw, targetH);
+        cursorX += dw;
+      });
+
+      const blob = await new Promise(res => stripCanvas.toBlob(res, "image/jpeg", 0.88));
+      const url = await uploadToSupabaseStorage(blob, "carousel", "jpg");
+      const aspect = stripCanvas.width / stripCanvas.height;
+
+      const item = {
+        id: "car_" + Date.now(),
+        kind: "carousel",
+        url,
+        aspect,
+        label: `CAROUSEL (${files.map(f => f.name).join(" → ")})`
+      };
+      const nextTiles = [...(state.cfg.tiles || []), item];
+      state.cfg.tiles = nextTiles;
+      computeLayout();
+      const { error } = await supabaseClient
+        .from("kimsasil_config")
+        .upsert({ id: "main", tiles: nextTiles });
+      if (error) throw new Error("DB 저장 실패: " + error.message);
+      setStatus(`캐러셀 1개 스트립(${files.length}장 연결) 저장 완료!`);
+    } catch (err) {
+      setStatus("오류: " + err.message);
+    }
+  };
+
+  document.getElementById("fileVideo").onchange = async (e) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    setStatus("일상 영상 업로드 중...");
+    try {
+      const videoUrl = await uploadToSupabaseStorage(f, "video", "mp4");
+      state.cfg.videoUrl = videoUrl;
+      ensureVideo(videoUrl);
+      const { error } = await supabaseClient
+        .from("kimsasil_config")
+        .upsert({ id: "main", video_url: videoUrl });
+      if (error) throw new Error("DB 저장 실패: " + error.message);
+      setStatus("일상 영상 등록 완료!");
+    } catch (err) {
+      setStatus("오류: " + err.message);
+    }
+  };
+
+  document.getElementById("saveCfgBtn").onclick = async () => {
+    const totalMinutes = Math.max(1, +document.getElementById("cfgMinutes").value || 60);
+    const thresholdSec = Math.max(5, +document.getElementById("cfgThreshold").value || 120);
+    state.cfg.totalMinutes = totalMinutes;
+    state.cfg.thresholdSec = thresholdSec;
+    updateSliderMax();
+    const { error } = await supabaseClient
+      .from("kimsasil_config")
+      .upsert({ id: "main", total_minutes: totalMinutes, threshold_sec: thresholdSec });
+    setStatus(error ? "저장 오류: " + error.message : `설정 저장됨 (총 ${totalMinutes}분 / 임계치 ${thresholdSec}초)`);
+  };
+
+  document.getElementById("resetTilesBtn").onclick = async () => {
+    state.cfg.tiles = [];
+    computeLayout();
+    const { error } = await supabaseClient
+      .from("kimsasil_config")
+      .upsert({ id: "main", tiles: [] });
+    setStatus(error ? "오류: " + error.message : "업로드된 에셋 목록을 비웠습니다.");
+  };
+
+  document.getElementById("resetSessionBtn").onclick = async () => {
+    state.dwellMap = {};
+    state.stackItems = [];
+    state.missiles = [];
+    state.sparks = [];
+    localBus.postMessage({ type: "reset" });
+    setStatus("세션 데이터 초기화 중...");
+    await supabaseClient.from("kimsasil_dwell").delete().neq("tile_id", "");
+    await supabaseClient.from("kimsasil_stack").delete().neq("id", "");
+    await supabaseClient.from("kimsasil_comments").delete().neq("id", "");
+    setStatus("관찰/코멘트/중앙 데이터 더미 초기화 완료!");
+  };
+
+  (async () => {
+    computeLayout();
+    updateSliderMax();
+    syncVisibility();
+    resize();
+    await loadInitialFromSupabase();
+    setupSupabaseRealtime();
+    await testSupabaseConnection();
+  })();
+
+  setInterval(() => {
+    if (mode === "me" && state.entered && !state.composing) {
+      publishPresence();
+      const box = findTileAt(state.cam.targetX, state.cam.targetY);
+      if (box) publishDwell(box.tile.id, 1);
+    }
+  }, 1000);
+
+  function frame(now) {
+    if (mode === "me") {
+      renderMe(now);
+    } else if (mode === "screen") {
+      renderScreen(now);
+    } else {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.fillStyle = THEME_BLUE;
+      ctx.fillRect(0, 0, vw, vh);
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+  </script>
+</body>
+</html>
